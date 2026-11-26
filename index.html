@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FES Infraestructura — Reporte y Mantenimiento Campus</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --navy: #0c2340;
+      --navy-dark: #071629;
+      --navy-light: #183b66;
+      --gold: #d4a017;
+      --gold-light: #f0c441;
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --border: #dfe5ec;
+
+      --cat-dano: #d93829;
+      --cat-mant: #e08a00;
+      --cat-remo: #1e6fd9;
+      --ok: #1b8a5a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header */
+    header {
+      background: linear-gradient(135deg, var(--navy-dark), var(--navy));
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid var(--gold);
+      z-index: 1000;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--gold);
+      color: var(--navy-dark);
+      font-weight: 800;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: #d6e2f0;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .header-controls select {
+      background: var(--navy-light);
+      color: #fff;
+      padding: 7px 10px;
+      outline: none;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 7px 12px;
+      font-weight: 600;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-gold {
+      background: var(--gold);
+      color: var(--navy-dark);
+      border-color: var(--gold-light);
+      padding: 7px 13px;
+      font-weight: 700;
+    }
+
+    .btn-gold:hover {
+      background: var(--gold-light);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative;
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #map {
+      flex: 1;
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    /* Floating Top-Left Filter & Layer Bar */
+    .floating-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 600;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: calc(100% - 28px);
+    }
+
+    .card-panel {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 20px rgba(12, 35, 64, 0.14);
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-dano { background: var(--cat-dano); }
+    .dot-mant { background: var(--cat-mant); }
+    .dot-remo { background: var(--cat-remo); }
+    .dot-all { background: var(--gold); }
+
+    /* Side Drawer for Directivos / Reports */
+    .drawer {
+      width: 370px;
+      max-width: 100vw;
+      background: var(--card);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 700;
+      box-shadow: -6px 0 24px rgba(12, 35, 64, 0.08);
+      transition: transform 0.25s ease;
+    }
+
+    .drawer.collapsed {
+      display: none;
+    }
+
+    .drawer-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafbfd;
+    }
+
+    .drawer-header h2 {
+      font-size: 15px;
+      color: var(--navy);
+      font-weight: 700;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .stat-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .report-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .report-item {
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: #fff;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .report-item:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(12, 35, 64, 0.08);
+    }
+
+    .report-item.cat-dano { border-left-color: var(--cat-dano); }
+    .report-item.cat-mant { border-left-color: var(--cat-mant); }
+    .report-item.cat-remo { border-left-color: var(--cat-remo); }
+
+    .report-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .report-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-pendiente {
+      background: #fff3cd;
+      color: #7a5600;
+    }
+
+    .badge-atendido {
+      background: #d8f3e6;
+      color: #126b44;
+    }
+
+    .report-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .report-desc {
+      font-size: 12.5px;
+      color: #2e3b48;
+      line-height: 1.38;
+    }
+
+    /* Floating Action Button (Paso 2 del flujo) */
+    .fab {
+      position: absolute;
+      right: 22px;
+      bottom: 22px;
+      z-index: 650;
+      background: var(--navy);
+      color: #fff;
+      border: 2px solid var(--gold);
+      border-radius: 999px;
+      padding: 13px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(12, 35, 64, 0.32);
+    }
+
+    .fab:hover {
+      background: var(--navy-light);
+      transform: translateY(-2px);
+    }
+
+    .fab .plus {
+      background: var(--gold);
+      color: var(--navy-dark);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    /* Location Picker Banner */
+    .pick-banner {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 750;
+      background: var(--navy-dark);
+      color: #fff;
+      border: 2px solid var(--gold);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      font-size: 13px;
+      max-width: 92vw;
+    }
+
+    .pick-banner.active {
+      display: flex;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 22, 41, 0.58);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1500;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+    }
+
+    .modal-header {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: transparent;
+      color: #fff;
+      border: none;
+      font-size: 20px;
+      line-height: 1;
+      padding: 2px 6px;
+    }
+
+    .modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .form-group textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .coord-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f4f7fb;
+      border: 1px dashed #9fb3c8;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .btn-secondary-dark {
+      background: var(--navy-light);
+      color: #fff;
+      border: none;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .preview-img {
+      width: 100%;
+      max-height: 200px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+      margin-top: 6px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      background: #fafbfd;
+    }
+
+    .btn-cancel {
+      background: #eef2f6;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      font-weight: 600;
+    }
+
+    .btn-submit {
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      font-weight: 700;
+    }
+
+    .btn-submit:hover {
+      background: var(--navy-light);
+    }
+
+    .team-list {
+      list-style: none;
+      display: grid;
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .team-list li {
+      background: #f5f8fb;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--gold);
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .steps-mini {
+      display: grid;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #2b3947;
+    }
+
+    .steps-mini div {
+      background: #f8fafc;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    @media (max-width: 768px) {
+      .workspace {
+        flex-direction: column;
+      }
+      .drawer {
+        width: 100%;
+        height: 44%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      .fab {
+        bottom: auto;
+        top: 14px;
+        right: 14px;
+        padding: 10px 14px;
+        font-size: 13px;
+      }
+      .floating-top {
+        top: auto;
+        bottom: 14px;
+        left: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Encabezado Institucional -->
+  <header>
+    <div class="brand">
+      <div class="brand-badge">FES</div>
+      <div>
+        <h1>FES Infraestructura</h1>
+        <p>Reporte y mantenimiento de infraestructura en mapa satelital</p>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <select id="campusSelect" title="Seleccionar campus FES">
+        <option value="aragon">FES Aragón</option>
+
+      </select>
+
+      <select id="layerSelect" title="Tipo de mapa">
+        <option value="satellite">Vista Satelital</option>
+        <option value="street">Mapa Callejero</option>
+      </select>
+
+      <button class="btn-ghost" id="toggleDrawerBtn">Panel Directivos</button>
+      <button class="btn-gold" id="openInfoBtn">Flujo y Equipo</button>
+    </div>
+  </header>
+
+  <!-- Área Principal -->
+  <div class="workspace">
+    <div id="map"></div>
+
+    <!-- Filtros Rápidos por Categoría -->
+    <div class="floating-top">
+      <div class="card-panel filter-row">
+        <button class="chip active" data-filter="all">
+          <span class="dot dot-all"></span> Todos (<span id="countAll">0</span>)
+        </button>
+        <button class="chip" data-filter="dano">
+          <span class="dot dot-dano"></span> Daño / Irregularidad (<span id="countDano">0</span>)
+        </button>
+        <button class="chip" data-filter="mant">
+          <span class="dot dot-mant"></span> Mantenimiento (<span id="countMant">0</span>)
+        </button>
+        <button class="chip" data-filter="remo">
+          <span class="dot dot-remo"></span> Remodelación (<span id="countRemo">0</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- Banner de Selección de Ubicación en Mapa -->
+    <div class="pick-banner" id="pickBanner">
+      <span>Toca o haz clic en el mapa para ubicar la incidencia (o arrastra el pin).</span>
+      <button class="btn-gold" id="confirmPickBtn">Usar ubicación</button>
+      <button class="btn-cancel" id="cancelPickBtn">Cancelar</button>
+    </div>
+
+    <!-- Botón Flotante (Paso 2) -->
+    <button class="fab" id="fabNewReport">
+      <span class="plus">+</span>
+      <span>Nuevo Reporte</span>
+    </button>
+
+    <!-- Panel Lateral para Directivos -->
+    <aside class="drawer" id="drawer">
+      <div class="drawer-header">
+        <h2>Resumen para Directivos</h2>
+        <button class="btn-cancel" id="closeDrawerBtn" style="padding: 4px 9px; font-size: 12px;">Ocultar</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="statTotal">0</div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statPend">0</div>
+          <div class="stat-label">Pendientes</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statAtend">0</div>
+          <div class="stat-label">Atendidos</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statUrg">0</div>
+          <div class="stat-label">Alta Urg.</div>
+        </div>
+      </div>
+
+      <div class="report-list" id="reportList"></div>
+    </aside>
+  </div>
+
+  <!-- Modal Paso 3 y 4: Formulario de Reporte -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Nuevo Reporte de Infraestructura</h3>
+        <button class="close-btn" id="closeReportModal">&times;</button>
+      </div>
+      <form id="reportForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="repTitle">Título o punto de referencia *</label>
+            <input type="text" id="repTitle" required placeholder="Ej. Filtración en techo de laboratorio o banqueta fracturada" />
+          </div>
+
+          <div class="form-group">
+            <label for="repCategory">Categoría *</label>
+            <select id="repCategory" required>
+              <option value="dano">Daño / Irregularidad</option>
+              <option value="mant">Mantenimiento</option>
+              <option value="remo">Remodelación</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="repUrgency">Nivel de urgencia</label>
+            <select id="repUrgency">
+              <option value="Alta">Alta</option>
+              <option value="Media" selected>Media</option>
+              <option value="Baja">Baja</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Ubicación en el mapa</label>
+            <div class="coord-row">
+              <span id="coordText">Lat: 19.4754, Lng: -99.0457</span>
+              <button type="button" class="btn-secondary-dark" id="repickBtn">Ajustar en mapa</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="repDesc">Descripción de la incidencia *</label>
+            <textarea id="repDesc" required placeholder="Describe el estado físico, riesgo o mejora necesaria para informar a los directivos..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="repPhoto">Adjuntar evidencia fotográfica (opcional)</label>
+            <input type="file" id="repPhoto" accept="image/*" />
+            <img id="photoPreview" class="preview-img" alt="Vista previa de evidencia" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" id="cancelReportBtn">Cancelar</button>
+          <button type="submit" class="btn-submit">Enviar reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Detalle de Reporte -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="detailTitle">Detalle del reporte</h3>
+        <button class="close-btn" id="closeDetailModal">&times;</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+      <div class="modal-footer" id="detailFooter"></div>
+    </div>
+  </div>
+
+  <!-- Modal Flujo y Equipo -->
+  <div class="modal-backdrop" id="infoModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Propuesta, Flujo de 4 Pasos e Integrantes</h3>
+        <button class="close-btn" id="closeInfoModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 13px; line-height: 1.45; color: #263442;">
+          Aplicación enfocada en ubicar sobre un mapa satelital las infraestructuras dañadas, que necesitan mantenimiento o remodelación en la FES para informar a los directivos.
+        </p>
+
+        <div class="steps-mini">
+          <div><strong>1.</strong> Abrir la aplicación y visualizar el mapa general.</div>
+          <div><strong>2.</strong> Presionar el botón flotante de nuevo reporte.</div>
+          <div><strong>3.</strong> Llenar el formulario y adjuntar evidencia.</div>
+          <div><strong>4.</strong> Enviar el reporte para su seguimiento y gestión directiva.</div>
+        </div>
+
+        <div style="margin-top: 4px;">
+          <strong style="font-size: 13px; color: var(--navy);">Equipo:</strong>
+          <ul class="team-list">
+            <li>Rodríguez Cervantes Ale</li>
+            <li>Rodríguez Toledo José Luis</li>
+            <li>Galarza Velasco Omar Said</li>
+            <li>Varela Barrera Eduardo</li>
+            <li>Fernández Villa Noah</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-submit" id="closeInfoFooterBtn">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    const CAMPUSES = {
+      aragon: { name: "FES Aragón", coords: [19.4754, -99.0457], zoom: 17 },
+      acatlan: { name: "FES Acatlán", coords: [19.4833, -99.2464], zoom: 17 },
+      iztacala: { name: "FES Iztacala", coords: [19.5262, -99.1886], zoom: 17 }
+    };
+
+    const CATEGORY_META = {
+      dano: { label: "Daño / Irregularidad", color: "#d93829" },
+      mant: { label: "Mantenimiento", color: "#e08a00" },
+      remo: { label: "Remodelación", color: "#1e6fd9" }
+    };
+
+    let reports = [
+      {
+        id: 1,
+        title: "Grieta y desnivel en andador central",
+        category: "dano",
+        urgency: "Alta",
+        status: "Pendiente",
+        lat: 19.4757,
+        lng: -99.0459,
+        campus: "FES Aragón",
+        desc: "Desnivel visible en losa peatonal con riesgo de tropiezo en horas de alta afluencia.",
+        photo: null,
+        date: "Hoy"
+      },
+      {
+        id: 2,
+        title: "Luminarias y poda en sendero perimetral",
+        category: "mant",
+        urgency: "Media",
+        status: "Pendiente",
+        lat: 19.4749,
+        lng: -99.0452,
+        campus: "FES Aragón",
+        desc: "Se requiere revisión de alumbrado exterior y mantenimiento de áreas verdes.",
+        photo: null,
+        date: "Hoy"
+      },
+      {
+        id: 3,
+        title: "Adecuación de área de descanso y sombra",
+        category: "remo",
+        urgency: "Baja",
+        status: "Atendido",
+        lat: 19.4752,
+        lng: -99.0463,
+        campus: "FES Aragón",
+        desc: "Propuesta de remodelación de bancas y cubierta para estudiantes.",
+        photo: null,
+        date: "Ayer"
+      }
+    ];
+
+    let activeFilter = "all";
+    let pickedCoords = { lat: 19.4754, lng: -99.0457 };
+    let pickingMode = false;
+    let pickMarker = null;
+    let currentPhotoData = null;
+
+    // Inicializar mapa
+    const map = L.map("map").setView(CAMPUSES.aragon.coords, CAMPUSES.aragon.zoom);
+
+    const satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 19
+      }
+    );
+
+    const streetLayer = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  {
+    attribution: "Tiles &copy; Esri",
+    maxZoom: 19
+  }
+);
+
+    satelliteLayer.addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function createColoredIcon(color) {
+      return L.divIcon({
+        className: "custom-pin",
+        html: `<div style="
+          width: 22px;
+          height: 22px;
+          border-radius: 50% 50% 50% 0;
+          background: ${color};
+          border: 2.5px solid #ffffff;
+          transform: rotate(-45deg);
+          box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+        "></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 22],
+        popupAnchor: [0, -20]
+      });
+    }
+
+    function renderAll() {
+      markersLayer.clearLayers();
+
+      const filtered = activeFilter === "all"
+        ? reports
+        : reports.filter(r => r.category === activeFilter);
+
+      filtered.forEach(rep => {
+        const meta = CATEGORY_META[rep.category];
+        const marker = L.marker([rep.lat, rep.lng], {
+          icon: createColoredIcon(meta.color)
+        }).addTo(markersLayer);
+
+        marker.bindPopup(`
+          <div style="min-width:190px; font-family: inherit;">
+            <div style="font-size:11px; font-weight:700; color:${meta.color}; margin-bottom:2px;">${meta.label}</div>
+            <div style="font-size:13.5px; font-weight:700; margin-bottom:4px;">${rep.title}</div>
+            <div style="font-size:12px; color:#445; margin-bottom:6px;">${rep.desc}</div>
+            <button onclick="openDetailModal(${rep.id})" style="
+              background:#0c2340; color:#fff; border:none; border-radius:6px;
+              padding:5px 9px; font-size:11.5px; font-weight:600; cursor:pointer;
+            ">Ver detalle</button>
+          </div>
+        `);
+      });
+
+      // Contadores de filtros
+      document.getElementById("countAll").textContent = reports.length;
+      document.getElementById("countDano").textContent = reports.filter(r => r.category === "dano").length;
+      document.getElementById("countMant").textContent = reports.filter(r => r.category === "mant").length;
+      document.getElementById("countRemo").textContent = reports.filter(r => r.category === "remo").length;
+
+      // Estadísticas panel directivos
+      document.getElementById("statTotal").textContent = reports.length;
+      document.getElementById("statPend").textContent = reports.filter(r => r.status === "Pendiente").length;
+      document.getElementById("statAtend").textContent = reports.filter(r => r.status === "Atendido").length;
+      document.getElementById("statUrg").textContent = reports.filter(r => r.urgency === "Alta").length;
+
+      // Lista lateral
+      const listEl = document.getElementById("reportList");
+      listEl.innerHTML = "";
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p style="font-size:13px; color:#667; text-align:center; padding:20px;">No hay reportes en esta categoría.</p>`;
+        return;
+      }
+
+      filtered.forEach(rep => {
+        const meta = CATEGORY_META[rep.category];
+        const card = document.createElement("div");
+        card.className = `report-item cat-${rep.category}`;
+        card.innerHTML = `
+          <div class="report-top">
+            <div class="report-title">${rep.title}</div>
+            <span class="badge ${rep.status === "Atendido" ? "badge-atendido" : "badge-pendiente"}">${rep.status}</span>
+          </div>
+          <div class="report-meta">${meta.label} · Urgencia: ${rep.urgency} · ${rep.date}</div>
+          <div class="report-desc">${rep.desc}</div>
+        `;
+        card.addEventListener("click", () => {
+          map.setView([rep.lat, rep.lng], 18);
+          openDetailModal(rep.id);
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    // Filtros
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.filter;
+        renderAll();
+      });
+    });
+
+    // Cambio de campus
+    document.getElementById("campusSelect").addEventListener("change", (e) => {
+      const c = CAMPUSES[e.target.value];
+      if (c) map.setView(c.coords, c.zoom);
+    });
+
+    // Cambio de capa satelital / callejero
+    document.getElementById("layerSelect").addEventListener("change", (e) => {
+      if (e.target.value === "satellite") {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+      } else {
+        map.removeLayer(satelliteLayer);
+        streetLayer.addTo(map);
+      }
+    });
+
+    // Drawer directivos
+    const drawer = document.getElementById("drawer");
+    document.getElementById("toggleDrawerBtn").addEventListener("click", () => {
+      drawer.classList.toggle("collapsed");
+      setTimeout(() => map.invalidateSize(), 200);
+    });
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+      drawer.classList.add("collapsed");
+      setTimeout(() => map.invalidateSize(), 200);
+    });
+
+    // Modo selección en mapa
+    function startPickingLocation() {
+      pickingMode = true;
+      document.getElementById("reportModal").classList.remove("open");
+      document.getElementById("pickBanner").classList.add("active");
+
+      const center = map.getCenter();
+      pickedCoords = { lat: center.lat, lng: center.lng };
+
+      if (pickMarker) map.removeLayer(pickMarker);
+      pickMarker = L.marker([pickedCoords.lat, pickedCoords.lng], {
+        draggable: true,
+        icon: createColoredIcon("#d4a017")
+      }).addTo(map);
+
+      pickMarker.on("dragend", () => {
+        const pos = pickMarker.getLatLng();
+        pickedCoords = { lat: pos.lat, lng: pos.lng };
+      });
+    }
+
+    map.on("click", (e) => {
+      if (!pickingMode) return;
+      pickedCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+      if (!pickMarker) {
+        pickMarker = L.marker([pickedCoords.lat, pickedCoords.lng], {
+          draggable: true,
+          icon: createColoredIcon("#d4a017")
+        }).addTo(map);
+      } else {
+        pickMarker.setLatLng([pickedCoords.lat, pickedCoords.lng]);
+      }
+    });
+
+    document.getElementById("confirmPickBtn").addEventListener("click", () => {
+      pickingMode = false;
+      document.getElementById("pickBanner").classList.remove("active");
+      if (pickMarker) {
+        map.removeLayer(pickMarker);
+        pickMarker = null;
+      }
+      updateCoordLabel();
+      document.getElementById("reportModal").classList.add("open");
+    });
+
+    document.getElementById("cancelPickBtn").addEventListener("click", () => {
+      pickingMode = false;
+      document.getElementById("pickBanner").classList.remove("active");
+      if (pickMarker) {
+        map.removeLayer(pickMarker);
+        pickMarker = null;
+      }
+      document.getElementById("reportModal").classList.add("open");
+    });
+
+    function updateCoordLabel() {
+      document.getElementById("coordText").textContent =
+        `Lat: ${pickedCoords.lat.toFixed(5)}, Lng: ${pickedCoords.lng.toFixed(5)}`;
+    }
+
+    // Abrir modal nuevo reporte
+    document.getElementById("fabNewReport").addEventListener("click", () => {
+      const center = map.getCenter();
+      pickedCoords = { lat: center.lat, lng: center.lng };
+      updateCoordLabel();
+      document.getElementById("reportModal").classList.add("open");
+    });
+
+    document.getElementById("repickBtn").addEventListener("click", startPickingLocation);
+
+    function closeReportModal() {
+      document.getElementById("reportModal").classList.remove("open");
+      document.getElementById("reportForm").reset();
+      currentPhotoData = null;
+      const prev = document.getElementById("photoPreview");
+      prev.src = "";
+      prev.style.display = "none";
+    }
+
+    document.getElementById("closeReportModal").addEventListener("click", closeReportModal);
+    document.getElementById("cancelReportBtn").addEventListener("click", closeReportModal);
+
+    // Vista previa de evidencia
+    document.getElementById("repPhoto").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentPhotoData = reader.result;
+        const prev = document.getElementById("photoPreview");
+        prev.src = currentPhotoData;
+        prev.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Enviar reporte (Paso 4)
+    document.getElementById("reportForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const campusKey = document.getElementById("campusSelect").value;
+      const newReport = {
+        id: Date.now(),
+        title: document.getElementById("repTitle").value.trim(),
+        category: document.getElementById("repCategory").value,
+        urgency: document.getElementById("repUrgency").value,
+        status: "Pendiente",
+        lat: pickedCoords.lat,
+        lng: pickedCoords.lng,
+        campus: CAMPUSES[campusKey]?.name || "FES",
+        desc: document.getElementById("repDesc").value.trim(),
+        photo: currentPhotoData,
+        date: "Ahora"
+      };
+
+      reports.unshift(newReport);
+      renderAll();
+      map.setView([newReport.lat, newReport.lng], 18);
+      closeReportModal();
+    });
+
+    // Modal detalle
+    window.openDetailModal = function(id) {
+      const rep = reports.find(r => r.id === id);
+      if (!rep) return;
+      const meta = CATEGORY_META[rep.category];
+
+      document.getElementById("detailTitle").textContent = rep.title;
+      document.getElementById("detailBody").innerHTML = `
+        <div style="font-size:12.5px; color:#556;">
+          <strong>Categoría:</strong> ${meta.label} &nbsp;|&nbsp;
+          <strong>Urgencia:</strong> ${rep.urgency} &nbsp;|&nbsp;
+          <strong>Estado:</strong> ${rep.status}
+        </div>
+        <div style="font-size:12px; color:#667;">
+          <strong>Campus:</strong> ${rep.campus} · Coordenadas: ${rep.lat.toFixed(5)}, ${rep.lng.toFixed(5)}
+        </div>
+        <p style="font-size:13.5px; line-height:1.45;">${rep.desc}</p>
+        ${rep.photo ? `<img src="${rep.photo}" alt="Evidencia" style="width:100%; max-height:240px; object-fit:cover; border-radius:8px; border:1px solid #dfe5ec;" />` : ""}
+      `;
+
+      const footer = document.getElementById("detailFooter");
+      footer.innerHTML = `
+        <button type="button" class="btn-cancel" onclick="closeDetailModal()">Cerrar</button>
+        <button type="button" class="btn-submit" onclick="toggleReportStatus(${rep.id})">
+          ${rep.status === "Pendiente" ? "Marcar como atendido" : "Reabrir reporte"}
+        </button>
+      `;
+
+      document.getElementById("detailModal").classList.add("open");
+    };
+
+    window.closeDetailModal = function() {
+      document.getElementById("detailModal").classList.remove("open");
+    };
+
+    window.toggleReportStatus = function(id) {
+      const rep = reports.find(r => r.id === id);
+      if (!rep) return;
+      rep.status = rep.status === "Pendiente" ? "Atendido" : "Pendiente";
+      renderAll();
+      openDetailModal(id);
+    };
+
+    document.getElementById("closeDetailModal").addEventListener("click", closeDetailModal);
+
+    // Modal Flujo y Equipo
+    document.getElementById("openInfoBtn").addEventListener("click", () => {
+      document.getElementById("infoModal").classList.add("open");
+    });
+    document.getElementById("closeInfoModal").addEventListener("click", () => {
+      document.getElementById("infoModal").classList.remove("open");
+    });
+    document.getElementById("closeInfoFooterBtn").addEventListener("click", () => {
+      document.getElementById("infoModal").classList.remove("open");
+    });
+
+    // Render inicial
+    renderAll();
+  </script>
+</body>
+</html>
